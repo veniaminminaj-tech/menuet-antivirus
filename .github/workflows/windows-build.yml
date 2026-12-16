@@ -1,0 +1,53 @@
+name: Windows build
+
+on:
+  push:
+    branches: [main, klewi-rust-qt]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build Rust scanner
+        run: cargo build --manifest-path engine/Cargo.toml --release
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          host: windows
+          target: desktop
+          arch: win64_msvc2022_64
+          cache: true
+
+      - name: Configure Qt application
+        run: cmake -S gui -B gui/build -DCMAKE_PREFIX_PATH="$env:Qt6_DIR"
+
+      - name: Build Qt application
+        run: cmake --build gui/build --config Release
+
+      - name: Stage binaries
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item engine/target/release/klewi-engine.exe dist/
+          Copy-Item gui/build/Release/KlewiAntivirus.exe dist/
+          windeployqt --release --no-translations dist/KlewiAntivirus.exe
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: KlewiAntivirus-Windows-x64
+          path: dist/
+          if-no-files-found: error
