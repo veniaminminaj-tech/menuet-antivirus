@@ -16,10 +16,10 @@ echo.
 set /p TARGET=Enter Windows volume letter (example D): 
 if "%TARGET%"=="" goto :bad
 set "TARGET=%TARGET:~0,1%:"
-if not exist "%TARGET%\" goto :bad
+if not exist "%TARGET%\NUL" goto :bad
 echo.
 echo Scanning %TARGET% ...
-"%~dp0klewi-recovery.exe" "%TARGET%\" --report "%~dp0klewi-recovery-report.json"
+"%~dp0klewi-recovery.exe" "%TARGET%\." --report "%~dp0klewi-recovery-report.json"
 echo.
 echo Report path: %~dp0klewi-recovery-report.json
 echo Copy this report and review findings in normal Windows.
