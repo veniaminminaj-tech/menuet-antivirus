@@ -19,8 +19,10 @@ jobs:
       - name: Cache Cargo
         uses: Swatinem/rust-cache@v2
 
-      - name: Build Rust scanner
-        run: cargo build --manifest-path engine/Cargo.toml --release
+      - name: Build Rust scanners
+        run: |
+          cargo build --manifest-path engine/Cargo.toml --release --bin klewi-engine
+          cargo build --manifest-path engine/Cargo.toml --release --bin klewi-recovery
 
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
@@ -37,12 +39,14 @@ jobs:
       - name: Build Qt application
         run: cmake --build gui/build --config Release
 
-      - name: Stage binaries
+      - name: Stage binaries and recovery launcher
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Copy-Item engine/target/release/klewi-engine.exe dist/
+          Copy-Item engine/target/release/klewi-recovery.exe dist/
           Copy-Item gui/build/Release/KlewiAntivirus.exe dist/
+          Copy-Item recovery/START-KLEWI-RECOVERY.cmd dist/
           windeployqt --release --no-translations dist/KlewiAntivirus.exe
 
       - name: Upload Windows build
