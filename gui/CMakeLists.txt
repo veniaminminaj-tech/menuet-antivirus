@@ -8,4 +8,4 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets)
 
 qt_standard_project_setup()
 qt_add_executable(KlewiAntivirus main.cpp)
-target_link_libraries(KlewiAntivirus PRIVATE Qt6::Widgets)
+target_link_libraries(KlewiAntivirus PRIVATE Qt6::Widgets psapi)
