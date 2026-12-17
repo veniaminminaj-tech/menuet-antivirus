@@ -2,7 +2,7 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::{fs, path::Path};
 
-const EICAR: &[u8] = br"X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*";
+const EICAR: &[u8] = br"X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*";
 
 #[derive(Serialize)]
 pub struct Finding {
@@ -45,7 +45,6 @@ pub fn inspect(path: &Path) -> Result<Finding, String> {
         (b"pool.minexmr", "Cryptocurrency mining-pool reference", 40, "CRYPTO_MINER"),
         (b"minergate", "Mining software or pool reference", 35, "CRYPTO_MINER"),
         (b"nicehash", "Mining service reference", 20, "CRYPTO_MINER"),
-        (b"wallet.dat", "Cryptocurrency wallet filename reference", 5, "CRYPTO_MINER"),
         (b"mimikatz", "Credential-dumping tool indicator", 55, "INFO_STEALER"),
         (b"logins.json", "Browser credential-store reference", 20, "INFO_STEALER"),
         (b"login data", "Browser credential-store reference", 15, "INFO_STEALER"),
