@@ -2,9 +2,9 @@
 
 ## Running from Windows Recovery Environment (WinRE)
 
-The repository now builds a separate **console-only Rust executable** named
+The repository builds a separate **console-only Rust executable** named
 `klewi-recovery.exe`. It does not require the Qt desktop application and is
-intended for offline scanning from Windows 10/11 Recovery Environment.
+intended for offline scanning and read-only process listing from Windows 10/11 Recovery Environment.
 
 ### Prepare a USB drive (on a working Windows PC)
 1. Download the `KlewiAntivirus-Windows-x64` artifact from the latest successful GitHub Actions run.
@@ -28,7 +28,14 @@ intended for offline scanning from Windows 10/11 Recovery Environment.
    ```
    Replace letters with the ones shown on your computer.
 
-### What it does
+### Recovery task manager
+Run the launcher and choose **View running processes**, or execute:
+```cmd
+E:\klewi-recovery.exe --processes
+```
+This uses `tasklist.exe` when the WinRE image includes it and prints the active process list. This mode is read-only; it does not terminate processes or inspect live process memory. Some custom/minimal WinRE images may omit `tasklist.exe`.
+
+### What the offline scanner does
 - Recursively reads accessible files on the selected volume.
 - Computes SHA-256 hashes.
 - Detects the harmless EICAR antivirus test signature.
