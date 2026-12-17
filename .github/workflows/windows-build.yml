@@ -40,6 +40,7 @@ jobs:
           Copy-Item engine/target/release/klewi-canary.exe dist/
           Copy-Item gui/build/Release/KlewiAntivirus.exe dist/
           Copy-Item recovery/START-KLEWI-RECOVERY.cmd dist/
+          Copy-Item recovery/START-KLEWI.cmd dist/
           windeployqt --release --no-translations dist/KlewiAntivirus.exe
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
