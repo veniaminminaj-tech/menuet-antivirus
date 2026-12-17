@@ -1,5 +1,6 @@
 #include <QApplication>
 #include <QCloseEvent>
+#include <QColor>
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileDialog>
@@ -260,7 +261,7 @@ class MainWindow final : public QMainWindow {
     }
 protected:
     void closeEvent(QCloseEvent *event) override {
-        if (tray && tray->isVisible()) {
+        if (tray && QSystemTrayIcon::isSystemTrayAvailable() && tray->isVisible()) {
             hide();
             tray->showMessage("Klewi Antivirus", "Still running in the system tray.",
                 QSystemTrayIcon::Information, 2500);
