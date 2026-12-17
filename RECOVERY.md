@@ -8,7 +8,7 @@ intended for offline scanning and read-only process listing from Windows 10/11 R
 
 ### Prepare a USB drive (on a working Windows PC)
 1. Download the `KlewiAntivirus-Windows-x64` artifact from the latest successful GitHub Actions run.
-2. Copy `klewi-recovery.exe` and `START-KLEWI-RECOVERY.cmd` to the root of a FAT32 or NTFS USB drive.
+2. Copy `klewi-recovery.exe`, `START-KLEWI-RECOVERY.cmd`, and `START-KLEWI.cmd` to the root of a FAT32 or NTFS USB drive.
 3. Boot into Windows Recovery Environment and open **Troubleshoot → Advanced options → Command Prompt**.
 4. Identify the Windows volume. Drive letters often change in WinRE:
    ```cmd
@@ -17,7 +17,7 @@ intended for offline scanning and read-only process listing from Windows 10/11 R
    exit
    ```
 5. Find the USB drive letter (for example `E:`) and Windows volume letter (for example `D:`).
-6. Run the launcher from the USB drive:
+6. Run `START-KLEWI.cmd` from the USB drive and choose **Recovery Environment**, or run the recovery-specific launcher directly:
    ```cmd
    E:
    START-KLEWI-RECOVERY.cmd
