@@ -1,7 +1,7 @@
 mod detection;
 use detection::{inspect, Finding};
 use serde::Serialize;
-use std::{env, io::{self, Write}, path::PathBuf, time::{Duration, Instant}};
+use std::{env, io::{self, Write}, path::{Path, PathBuf}, process::Command, time::{Duration, Instant}};
 use walkdir::WalkDir;
 
 #[derive(Serialize)]
@@ -18,6 +18,7 @@ struct Progress {
 struct Report {
     #[serde(rename = "type")]
     kind: &'static str,
+    scope: &'static str,
     scanned: usize,
     flagged: usize,
     skipped: usize,
@@ -31,66 +32,133 @@ fn emit<T: Serialize>(value: &T) {
     }
 }
 
-fn main() {
-    let mut args = env::args_os();
-    let _program = args.next();
-    let Some(target) = args.next() else {
-        eprintln!("Usage: klewi-engine <folder>");
-        std::process::exit(2);
-    };
-    if args.next().is_some() {
-        eprintln!("Please provide exactly one folder.");
-        std::process::exit(2);
-    }
-
-    let root = PathBuf::from(target);
-    if !root.is_dir() {
-        eprintln!("The selected path is not a directory.");
-        std::process::exit(2);
-    }
-
-    let mut total = 0usize;
-    for entry in WalkDir::new(&root).follow_links(false).into_iter() {
-        if let Ok(entry) = entry {
-            if entry.file_type().is_file() { total += 1; }
+fn add_file(report: &mut Report, path: &Path, display: Option<String>) {
+    match inspect(path) {
+        Ok(mut finding) => {
+            if let Some(label) = display { finding.path = label; }
+            report.scanned += 1;
+            if finding.status != "CLEAN" { report.flagged += 1; }
+            report.findings.push(finding);
         }
+        Err(_) => report.skipped += 1,
+    }
+}
+
+fn emit_progress(report: &Report, total: usize, last: &mut Instant) {
+    if report.scanned % 16 == 0 || last.elapsed() >= Duration::from_millis(400) {
+        emit(&Progress {
+            kind: "progress",
+            phase: report.scope,
+            scanned: report.scanned,
+            total,
+            skipped: report.skipped,
+        });
+        *last = Instant::now();
+    }
+}
+
+fn scan_path(target: PathBuf) {
+    let scope = if target.is_file() { "file" } else { "folder" };
+    if !target.exists() {
+        eprintln!("The selected path does not exist.");
+        std::process::exit(2);
+    }
+    if !target.is_file() && !target.is_dir() {
+        eprintln!("The selected path is not a regular file or directory.");
+        std::process::exit(2);
     }
 
+    let paths: Vec<PathBuf> = if target.is_file() {
+        vec![target]
+    } else {
+        WalkDir::new(&target).follow_links(false).into_iter()
+            .filter_map(Result::ok)
+            .filter(|e| e.file_type().is_file())
+            .map(|e| e.into_path())
+            .collect()
+    };
+    let total = paths.len();
     let mut report = Report {
-        kind: "report",
-        scanned: 0,
-        flagged: 0,
-        skipped: 0,
-        findings: Vec::new(),
+        kind: "report", scope, scanned: 0, flagged: 0, skipped: 0, findings: Vec::new(),
     };
-    let mut last_update = Instant::now();
-    for entry in WalkDir::new(&root).follow_links(false).into_iter() {
-        let entry = match entry {
-            Ok(e) => e,
-            Err(_) => {
-                report.skipped += 1;
-                continue;
-            }
-        };
-        if !entry.file_type().is_file() { continue; }
-        match inspect(entry.path()) {
-            Ok(finding) => {
-                report.scanned += 1;
-                if finding.status != "CLEAN" { report.flagged += 1; }
-                report.findings.push(finding);
-            }
-            Err(_) => report.skipped += 1,
-        }
-        if report.scanned % 16 == 0 || last_update.elapsed() >= Duration::from_millis(400) {
-            emit(&Progress {
-                kind: "progress",
-                phase: "scanning",
-                scanned: report.scanned,
-                total,
-                skipped: report.skipped,
-            });
-            last_update = Instant::now();
-        }
+    let mut last = Instant::now();
+    for path in paths {
+        add_file(&mut report, &path, None);
+        emit_progress(&report, total, &mut last);
     }
     emit(&report);
+}
+
+#[cfg(windows)]
+fn scan_processes() {
+    let script = "$ErrorActionPreference='Stop'; Get-CimInstance Win32_Process | Select-Object ProcessId,Name,ExecutablePath | ConvertTo-Json -Compress";
+    let output = Command::new("powershell.exe")
+        .args(["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script])
+        .output()
+        .unwrap_or_else(|e| {
+            eprintln!("Could not query running processes: {e}");
+            std::process::exit(2);
+        });
+    if !output.status.success() {
+        eprintln!("Windows did not allow process enumeration: {}", String::from_utf8_lossy(&output.stderr));
+        std::process::exit(2);
+    }
+    let value: serde_json::Value = serde_json::from_slice(&output.stdout)
+        .unwrap_or_else(|e| {
+            eprintln!("Could not parse the Windows process list: {e}");
+            std::process::exit(2);
+        });
+    let processes: Vec<serde_json::Value> = match value {
+        serde_json::Value::Array(items) => items,
+        serde_json::Value::Object(_) => vec![value],
+        serde_json::Value::Null => Vec::new(),
+        _ => Vec::new(),
+    };
+    let total = processes.len();
+    let mut report = Report {
+        kind: "report", scope: "processes", scanned: 0, flagged: 0,
+        skipped: 0, findings: Vec::new(),
+    };
+    let mut last = Instant::now();
+    for process in processes {
+        let pid = process.get("ProcessId").and_then(|v| v.as_u64()).unwrap_or(0);
+        let name = process.get("Name").and_then(|v| v.as_str()).unwrap_or("unknown");
+        let Some(path) = process.get("ExecutablePath").and_then(|v| v.as_str()) else {
+            report.skipped += 1;
+            emit_progress(&report, total, &mut last);
+            continue;
+        };
+        let executable = PathBuf::from(path);
+        let label = format!("PID {pid} | {name} | {path}");
+        add_file(&mut report, &executable, Some(label));
+        emit_progress(&report, total, &mut last);
+    }
+    emit(&report);
+}
+
+#[cfg(not(windows))]
+fn scan_processes() {
+    eprintln!("Running-process scanning is supported on Windows only.");
+    std::process::exit(2);
+}
+
+fn main() {
+    let mut args = env::args_os().skip(1);
+    let Some(first) = args.next() else {
+        eprintln!("Usage: klewi-engine <file-or-folder> | --processes");
+        std::process::exit(2);
+    };
+    if first == "--processes" {
+        if args.next().is_some() {
+            eprintln!("--processes does not accept a path.");
+            std::process::exit(2);
+        }
+        scan_processes();
+        return;
+    }
+    if args.next().is_some() {
+        eprintln!("Please provide exactly one file or folder.");
+        std::process::exit(2);
+    }
+    scan_path(PathBuf::from(first));
 }
