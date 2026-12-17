@@ -240,25 +240,13 @@ class MainWindow final : public QMainWindow {
         }
         if (canaryStatus) canaryStatus->setText("Canary monitor stopped.");
     }
-    void quitApplication() {
-        stopCanaryWatch();
-        if (scanProcess && scanProcess->state() != QProcess::NotRunning) {
-            scanProcess->disconnect(this);
-            scanProcess->kill();
-            scanProcess->waitForFinished(1500);
-            scanProcess = nullptr;
-        }
-        qApp->quit();
-    }
     void setupTray() {
         tray = new QSystemTrayIcon(this);
         tray->setIcon(style()->standardIcon(QStyle::SP_ComputerIcon));
         tray->setToolTip("Klewi Antivirus");
         auto *menu = new QMenu(this);
         auto *openAction = menu->addAction("Open Klewi Antivirus");
-        auto *quitAction = menu->addAction("Exit Klewi Antivirus");
         connect(openAction, &QAction::triggered, this, [this] { showNormal(); raise(); activateWindow(); });
-        connect(quitAction, &QAction::triggered, this, [this] { quitApplication(); });
         tray->setContextMenu(menu);
         connect(tray, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason reason) {
             if (reason == QSystemTrayIcon::Trigger || reason == QSystemTrayIcon::DoubleClick) {
