@@ -193,7 +193,10 @@ class MainWindow final : public QMainWindow {
     void stopScan() {
         if (scanProcess && scanProcess->state() != QProcess::NotRunning) {
             scanProcess->terminate();
-            if (!scanProcess->waitForFinished(2000)) scanProcess->kill();
+            QTimer::singleShot(2000, this, [this] {
+                if (scanProcess && scanProcess->state() != QProcess::NotRunning)
+                    scanProcess->kill();
+            });
         }
     }
     void createCanary() {
@@ -239,12 +242,17 @@ class MainWindow final : public QMainWindow {
     }
     void quitApplication() {
         stopCanaryWatch();
-        stopScan();
+        if (scanProcess && scanProcess->state() != QProcess::NotRunning) {
+            scanProcess->disconnect(this);
+            scanProcess->kill();
+            scanProcess->waitForFinished(1500);
+            scanProcess = nullptr;
+        }
         qApp->quit();
     }
     void setupTray() {
         tray = new QSystemTrayIcon(this);
-        tray->setIcon(style()->standardIcon(QStyle::SP_ShieldIcon));
+        tray->setIcon(style()->standardIcon(QStyle::SP_ComputerIcon));
         tray->setToolTip("Klewi Antivirus");
         auto *menu = new QMenu(this);
         auto *openAction = menu->addAction("Open Klewi Antivirus");
