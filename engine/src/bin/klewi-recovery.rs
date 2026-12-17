@@ -2,7 +2,7 @@
 mod detection;
 use detection::{inspect, Finding};
 use serde::Serialize;
-use std::{env, fs::File, io::Write, path::PathBuf, process::Command};
+use std::{env, fs::File, io::Write, path::PathBuf};
 
 #[derive(Serialize)]
 struct Report {
@@ -23,32 +23,55 @@ fn print_help() {
 
 #[cfg(windows)]
 fn show_processes() {
+    use std::{ffi::c_void, mem, slice};
+    type Handle = *mut c_void;
+    #[repr(C)]
+    struct ProcessEntry32W {
+        size: u32,
+        usage: u32,
+        process_id: u32,
+        default_heap_id: usize,
+        module_id: u32,
+        threads: u32,
+        parent_process_id: u32,
+        base_priority: i32,
+        flags: u32,
+        exe_file: [u16; 260],
+    }
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn CreateToolhelp32Snapshot(flags: u32, process_id: u32) -> Handle;
+        fn Process32FirstW(snapshot: Handle, entry: *mut ProcessEntry32W) -> i32;
+        fn Process32NextW(snapshot: Handle, entry: *mut ProcessEntry32W) -> i32;
+        fn CloseHandle(handle: Handle) -> i32;
+    }
+    const TH32CS_SNAPPROCESS: u32 = 0x00000002;
     println!("Klewi Recovery - Running processes");
-    println!("Read-only process list from Windows Recovery Environment.");
-    let output = Command::new("tasklist.exe")
-        .args(["/FO", "TABLE", "/NH"])
-        .output()
-        .or_else(|_| Command::new("tasklist").args(["/FO", "TABLE", "/NH"]).output());
-    match output {
-        Ok(result) if result.status.success() => {
-            print!("{}", String::from_utf8_lossy(&result.stdout));
-            if !result.stderr.is_empty() {
-                eprintln!("{}", String::from_utf8_lossy(&result.stderr));
+    println!("{:<34} {:>10} {:>10}", "IMAGE NAME", "PID", "PARENT PID");
+    println!("{}", "-".repeat(58));
+    unsafe {
+        let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if snapshot as isize == -1 {
+            eprintln!("Windows could not create a process snapshot.");
+            std::process::exit(2);
+        }
+        let mut entry: ProcessEntry32W = mem::zeroed();
+        entry.size = mem::size_of::<ProcessEntry32W>() as u32;
+        let mut found = 0usize;
+        if Process32FirstW(snapshot, &mut entry) != 0 {
+            loop {
+                let length = entry.exe_file.iter().position(|&ch| ch == 0).unwrap_or(entry.exe_file.len());
+                let name = String::from_utf16_lossy(slice::from_raw_parts(entry.exe_file.as_ptr(), length));
+                println!("{:<34} {:>10} {:>10}", name, entry.process_id, entry.parent_process_id);
+                found += 1;
+                entry.size = mem::size_of::<ProcessEntry32W>() as u32;
+                if Process32NextW(snapshot, &mut entry) == 0 { break; }
             }
         }
-        Ok(result) => {
-            eprintln!("WinRE tasklist utility failed: {}", String::from_utf8_lossy(&result.stderr));
-            eprintln!("This WinRE image may not include tasklist.exe.");
-            std::process::exit(2);
-        }
-        Err(error) => {
-            eprintln!("Could not start tasklist: {error}");
-            eprintln!("This WinRE image may not include tasklist.exe.");
-            std::process::exit(2);
-        }
+        CloseHandle(snapshot);
+        println!("\n{} process entries. Read-only view; no process was changed.", found);
     }
 }
-
 #[cfg(not(windows))]
 fn show_processes() {
     eprintln!("Process listing is supported on Windows only.");
