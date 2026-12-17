@@ -356,7 +356,7 @@ class MainWindow final : public QMainWindow {
                 const QStringList values{name, QString::number(pid), cpu, memory, path};
                 for (int col = 0; col < values.size(); ++col) {
                     auto *cell = new QTableWidgetItem(values[col]);
-                    if (col == 1) cell->setData(Qt::UserRole, pid);
+                    if (col == 1) cell->setData(Qt::UserRole, QVariant::fromValue<qulonglong>(static_cast<qulonglong>(pid)));
                     processTable->setItem(row, col, cell);
                 }
             } while (Process32NextW(snapshot, &entry));
