@@ -28,6 +28,15 @@
 #include <QStyle>
 #include <QTableWidgetItem>
 #include <QAction>
+#include <QHash>
+#include <QDesktopServices>
+#include <QUrl>
+#ifdef Q_OS_WIN
+#define NOMINMAX
+#include <windows.h>
+#include <tlhelp32.h>
+#include <psapi.h>
+#endif
 
 class MainWindow final : public QMainWindow {
     QLineEdit *targetEdit{};
@@ -36,6 +45,11 @@ class MainWindow final : public QMainWindow {
     QLabel *stateLabel{};
     QProgressBar *progress{};
     QTableWidget *results{};
+    QTableWidget *processTable{};
+    QLineEdit *processSearch{};
+    QTimer *processTimer{};
+    QHash<quint32, quint64> previousCpu;
+    quint64 previousSystemCpu{};
     QPushButton *fileButton{};
     QPushButton *folderButton{};
     QPushButton *processButton{};
@@ -268,6 +282,139 @@ class MainWindow final : public QMainWindow {
         }
         if (canaryStatus) canaryStatus->setText("Монітор зупинено.");
     }
+
+    static quint64 fileTimeValue(const FILETIME &time) {
+        ULARGE_INTEGER value{};
+        value.LowPart = time.dwLowDateTime;
+        value.HighPart = time.dwHighDateTime;
+        return value.QuadPart;
+    }
+    void filterProcesses(const QString &query) {
+        const QString needle = query.trimmed();
+        for (int row = 0; row < processTable->rowCount(); ++row) {
+            bool match = needle.isEmpty();
+            for (int col = 0; col < processTable->columnCount() && !match; ++col) {
+                const auto *cell = processTable->item(row, col);
+                match = cell && cell->text().contains(needle, Qt::CaseInsensitive);
+            }
+            processTable->setRowHidden(row, !match);
+        }
+    }
+    void refreshProcesses() {
+#ifdef Q_OS_WIN
+        FILETIME idle{}, kernel{}, user{};
+        quint64 systemDelta = 0;
+        if (GetSystemTimes(&idle, &kernel, &user)) {
+            const quint64 current = fileTimeValue(kernel) + fileTimeValue(user);
+            if (previousSystemCpu && current >= previousSystemCpu)
+                systemDelta = current - previousSystemCpu;
+            previousSystemCpu = current;
+        }
+        HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if (snapshot == INVALID_HANDLE_VALUE) {
+            stateLabel->setText("Не вдалося отримати список процесів");
+            return;
+        }
+        processTable->setSortingEnabled(false);
+        processTable->setRowCount(0);
+        PROCESSENTRY32W entry{};
+        entry.dwSize = sizeof(entry);
+        const DWORD ownPid = GetCurrentProcessId();
+        if (Process32FirstW(snapshot, &entry)) {
+            do {
+                const DWORD pid = entry.th32ProcessID;
+                const QString name = QString::fromWCharArray(entry.szExeFile);
+                QString path = "Недоступний";
+                QString memory = "—";
+                QString cpu = "—";
+                HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ, FALSE, pid);
+                if (process) {
+                    wchar_t imagePath[32768]{};
+                    DWORD pathLength = static_cast<DWORD>(std::size(imagePath));
+                    if (QueryFullProcessImageNameW(process, 0, imagePath, &pathLength))
+                        path = QString::fromWCharArray(imagePath, static_cast<int>(pathLength));
+                    PROCESS_MEMORY_COUNTERS_EX counters{};
+                    counters.cb = sizeof(counters);
+                    if (GetProcessMemoryInfo(process, reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&counters), sizeof(counters)))
+                        memory = QString::number(counters.WorkingSetSize / (1024.0 * 1024.0), 'f', 1) + " MB";
+                    FILETIME created{}, exited{}, processKernel{}, processUser{};
+                    if (GetProcessTimes(process, &created, &exited, &processKernel, &processUser)) {
+                        const quint64 current = fileTimeValue(processKernel) + fileTimeValue(processUser);
+                        const quint64 old = previousCpu.value(pid, 0);
+                        if (old && systemDelta && current >= old) {
+                            SYSTEM_INFO info{};
+                            GetSystemInfo(&info);
+                            const double percent = (current - old) * qMax(1u, info.dwNumberOfProcessors) * 100.0 / systemDelta;
+                            cpu = QString::number(percent, 'f', 1) + "%";
+                        } else if (old) cpu = "0.0%";
+                        previousCpu.insert(pid, current);
+                    }
+                    CloseHandle(process);
+                }
+                const int row = processTable->rowCount();
+                processTable->insertRow(row);
+                const QStringList values{name, QString::number(pid), cpu, memory, path};
+                for (int col = 0; col < values.size(); ++col) {
+                    auto *cell = new QTableWidgetItem(values[col]);
+                    if (col == 1) cell->setData(Qt::UserRole, pid);
+                    processTable->setItem(row, col, cell);
+                }
+            } while (Process32NextW(snapshot, &entry));
+        }
+        CloseHandle(snapshot);
+        processTable->setSortingEnabled(true);
+        filterProcesses(processSearch->text());
+        stateLabel->setText(QString("Процесів у списку: %1").arg(processTable->rowCount()));
+#else
+        stateLabel->setText("Диспетчер процесів доступний лише у Windows");
+#endif
+    }
+    void endSelectedProcess() {
+#ifdef Q_OS_WIN
+        const int row = processTable->currentRow();
+        if (row < 0 || !processTable->item(row, 1)) {
+            QMessageBox::information(this, "Диспетчер завдань", "Вибери процес у списку.");
+            return;
+        }
+        const DWORD pid = processTable->item(row, 1)->data(Qt::UserRole).toUInt();
+        const QString name = processTable->item(row, 0)->text();
+        const QString protectedNames[] = {
+            "System", "System Idle Process", "Registry", "smss.exe", "csrss.exe",
+            "wininit.exe", "services.exe", "lsass.exe", "winlogon.exe",
+            "svchost.exe", "fontdrvhost.exe", "dwm.exe"
+        };
+        if (pid == 0 || pid == 4 || pid == GetCurrentProcessId()) {
+            QMessageBox::warning(this, "Завершення процесу", "Цей системний процес або сам Klewi не можна завершити звідси.");
+            return;
+        }
+        for (const QString &protectedName : protectedNames) {
+            if (name.compare(protectedName, Qt::CaseInsensitive) == 0) {
+                QMessageBox::warning(this, "Завершення процесу", "Завершення цього системного процесу заблоковано.");
+                return;
+            }
+        }
+        const auto answer = QMessageBox::question(this, "Завершити процес",
+            QString("Завершити %1 (PID %2)? Незбережені дані програми можуть бути втрачені.")
+                .arg(name).arg(pid),
+            QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+        if (answer != QMessageBox::Yes) return;
+        HANDLE process = OpenProcess(PROCESS_TERMINATE, FALSE, pid);
+        if (!process) {
+            QMessageBox::warning(this, "Завершення процесу",
+                "Windows не надала доступ. Можливо, потрібні права адміністратора або процес уже завершився.");
+            return;
+        }
+        const BOOL terminated = TerminateProcess(process, 1);
+        CloseHandle(process);
+        if (!terminated)
+            QMessageBox::warning(this, "Завершення процесу", "Windows не змогла завершити процес.");
+        else
+            refreshProcesses();
+#else
+        QMessageBox::information(this, "Диспетчер завдань", "Ця функція доступна лише у Windows.");
+#endif
+    }
+
     void setupTray() {
         tray = new QSystemTrayIcon(this);
         tray->setIcon(style()->standardIcon(QStyle::SP_ComputerIcon));
@@ -369,6 +516,44 @@ public:
         scanLayout->addWidget(results, 1);
         tabs->addTab(scanTab, "Перевірка");
 
+        auto *processTab = new QWidget();
+        auto *processLayout = new QVBoxLayout(processTab);
+        auto *processToolbar = new QHBoxLayout();
+        processSearch = new QLineEdit();
+        processSearch->setPlaceholderText("Пошук за назвою, PID або шляхом…");
+        auto *refreshButton = new QPushButton("Оновити");
+        auto *endButton = new QPushButton("Завершити процес");
+        processToolbar->addWidget(processSearch, 1);
+        processToolbar->addWidget(refreshButton);
+        processToolbar->addWidget(endButton);
+        processTable = new QTableWidget(0, 5);
+        processTable->setHorizontalHeaderLabels({"Процес", "PID", "CPU", "Пам'ять", "Шлях до файлу"});
+        processTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+        processTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+        processTable->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
+        processTable->horizontalHeader()->setSectionResizeMode(3, QHeaderView::ResizeToContents);
+        processTable->horizontalHeader()->setSectionResizeMode(4, QHeaderView::Stretch);
+        processTable->setSelectionBehavior(QAbstractItemView::SelectRows);
+        processTable->setSelectionMode(QAbstractItemView::SingleSelection);
+        processTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
+        processTable->setAlternatingRowColors(true);
+        processTable->verticalHeader()->setVisible(false);
+        processTable->setSortingEnabled(true);
+        connect(refreshButton, &QPushButton::clicked, this, [this] { refreshProcesses(); });
+        connect(endButton, &QPushButton::clicked, this, [this] { endSelectedProcess(); });
+        connect(processSearch, &QLineEdit::textChanged, this, [this](const QString &text) { filterProcesses(text); });
+        connect(processTable, &QTableWidget::cellDoubleClicked, this, [this](int row, int) {
+            const QString path = processTable->item(row, 4)->text();
+            if (QFileInfo::exists(path))
+                QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(path).absolutePath()));
+        });
+        processLayout->addLayout(processToolbar);
+        processLayout->addWidget(processTable, 1);
+        auto *processNote = new QLabel("CPU та пам'ять оновлюються автоматично. Подвійне натискання відкриває папку виконуваного файлу. Доступ до системних процесів обмежено Windows.");
+        processNote->setWordWrap(true);
+        processLayout->addWidget(processNote);
+        tabs->addTab(processTab, "Диспетчер завдань");
+
         auto *canaryTab = new QWidget();
         auto *canaryLayout = new QVBoxLayout(canaryTab);
         auto *info = new QLabel("Тестовий wallet.dat без ключів і коштів. Монітор фіксує зміну або видалення, але не звичайне читання.");
@@ -408,6 +593,11 @@ public:
         layout->addLayout(top);
         layout->addWidget(tabs, 1);
         setCentralWidget(central);
+        processTimer = new QTimer(this);
+        processTimer->setInterval(2000);
+        connect(processTimer, &QTimer::timeout, this, [this] { refreshProcesses(); });
+        processTimer->start();
+        QTimer::singleShot(0, this, [this] { refreshProcesses(); });
         etaTimer = new QTimer(this);
         connect(etaTimer, &QTimer::timeout, this, [this] { updateEta(); });
         setupTray();
