@@ -1,15 +1,34 @@
 mod detection;
 use detection::{inspect, Finding};
 use serde::Serialize;
-use std::{env, path::PathBuf};
+use std::{env, io::{self, Write}, path::PathBuf, time::{Duration, Instant}};
 use walkdir::WalkDir;
 
 #[derive(Serialize)]
+struct Progress {
+    #[serde(rename = "type")]
+    kind: &'static str,
+    phase: &'static str,
+    scanned: usize,
+    total: usize,
+    skipped: usize,
+}
+
+#[derive(Serialize)]
 struct Report {
+    #[serde(rename = "type")]
+    kind: &'static str,
     scanned: usize,
     flagged: usize,
     skipped: usize,
     findings: Vec<Finding>,
+}
+
+fn emit<T: Serialize>(value: &T) {
+    if let Ok(line) = serde_json::to_string(value) {
+        println!("{line}");
+        let _ = io::stdout().flush();
+    }
 }
 
 fn main() {
@@ -30,9 +49,29 @@ fn main() {
         std::process::exit(2);
     }
 
-    let mut report = Report { scanned: 0, flagged: 0, skipped: 0, findings: Vec::new() };
+    let mut total = 0usize;
     for entry in WalkDir::new(&root).follow_links(false).into_iter() {
-        let entry = match entry { Ok(e) => e, Err(_) => { report.skipped += 1; continue; } };
+        if let Ok(entry) = entry {
+            if entry.file_type().is_file() { total += 1; }
+        }
+    }
+
+    let mut report = Report {
+        kind: "report",
+        scanned: 0,
+        flagged: 0,
+        skipped: 0,
+        findings: Vec::new(),
+    };
+    let mut last_update = Instant::now();
+    for entry in WalkDir::new(&root).follow_links(false).into_iter() {
+        let entry = match entry {
+            Ok(e) => e,
+            Err(_) => {
+                report.skipped += 1;
+                continue;
+            }
+        };
         if !entry.file_type().is_file() { continue; }
         match inspect(entry.path()) {
             Ok(finding) => {
@@ -42,6 +81,16 @@ fn main() {
             }
             Err(_) => report.skipped += 1,
         }
+        if report.scanned % 16 == 0 || last_update.elapsed() >= Duration::from_millis(400) {
+            emit(&Progress {
+                kind: "progress",
+                phase: "scanning",
+                scanned: report.scanned,
+                total,
+                skipped: report.skipped,
+            });
+            last_update = Instant::now();
+        }
     }
-    println!("{}", serde_json::to_string(&report).unwrap_or_else(|_| "{}".to_string()));
+    emit(&report);
 }
