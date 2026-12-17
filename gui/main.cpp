@@ -330,7 +330,7 @@ class MainWindow final : public QMainWindow {
                 HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ, FALSE, pid);
                 if (process) {
                     wchar_t imagePath[32768]{};
-                    DWORD pathLength = static_cast<DWORD>(std::size(imagePath));
+                    DWORD pathLength = static_cast<DWORD>(sizeof(imagePath) / sizeof(imagePath[0]));
                     if (QueryFullProcessImageNameW(process, 0, imagePath, &pathLength))
                         path = QString::fromWCharArray(imagePath, static_cast<int>(pathLength));
                     PROCESS_MEMORY_COUNTERS_EX counters{};
