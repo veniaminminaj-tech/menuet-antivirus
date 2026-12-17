@@ -497,7 +497,7 @@ public:
         progress = new QProgressBar();
         progress->setTextVisible(false);
         progress->setFixedHeight(5);
-        etaLabel = new QLabel("Орієнтовний час буде показано під час перевірки.");
+        etaLabel = new QLabel("Примерное время будет показано во время проверки.");
         results = new QTableWidget(0, 6);
         results->setHorizontalHeaderLabels({"Статус", "Категория", "Риск", "Файл / процесс", "SHA-256", "Причина"});
         results->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
@@ -551,7 +551,7 @@ public:
         });
         processLayout->addLayout(processToolbar);
         processLayout->addWidget(processTable, 1);
-        auto *processNote = new QLabel("ЦП та пам'ять оновлюються автоматично. Подвійне натискання відкриває папку виконуваного файла. Доступ до системних процессов обмежено Windows.");
+        auto *processNote = new QLabel("Загрузка ЦП и использование памяти обновляются автоматически. Двойной щелчок открывает папку исполняемого файла. Доступ к системным процессам ограничен Windows.");
         processNote->setWordWrap(true);
         processLayout->addWidget(processNote);
         tabs->addTab(processTab, "Диспетчер задач");
