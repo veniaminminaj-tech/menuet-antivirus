@@ -33,7 +33,7 @@ Run the launcher and choose **View running processes**, or execute:
 ```cmd
 E:\klewi-recovery.exe --processes
 ```
-This uses `tasklist.exe` when the WinRE image includes it and prints the active process list. This mode is read-only; it does not terminate processes or inspect live process memory. Some custom/minimal WinRE images may omit `tasklist.exe`.
+This uses the native Windows process snapshot API and does not depend on `tasklist.exe`. It prints image name, PID and parent PID. This mode is read-only; it does not terminate processes or inspect live process memory.
 
 ### What the offline scanner does
 - Recursively reads accessible files on the selected volume.
