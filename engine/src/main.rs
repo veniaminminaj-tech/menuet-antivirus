@@ -68,30 +68,37 @@ fn scan_path(target: PathBuf) {
         std::process::exit(2);
     }
 
-    let paths: Vec<PathBuf> = if target.is_file() {
-        vec![target]
+    let total = if target.is_file() {
+        1
     } else {
         WalkDir::new(&target).follow_links(false).into_iter()
             .filter_map(Result::ok)
             .filter(|e| e.file_type().is_file())
-            .map(|e| e.into_path())
-            .collect()
+            .count()
     };
-    let total = paths.len();
     let mut report = Report {
         kind: "report", scope, scanned: 0, flagged: 0, skipped: 0, findings: Vec::new(),
     };
     let mut last = Instant::now();
-    for path in paths {
-        add_file(&mut report, &path, None);
+    if target.is_file() {
+        add_file(&mut report, &target, None);
         emit_progress(&report, total, &mut last);
+    } else {
+        for entry in WalkDir::new(&target).follow_links(false).into_iter() {
+            match entry {
+                Ok(entry) if entry.file_type().is_file() => add_file(&mut report, entry.path(), None),
+                Ok(_) => continue,
+                Err(_) => report.skipped += 1,
+            }
+            emit_progress(&report, total, &mut last);
+        }
     }
     emit(&report);
 }
 
 #[cfg(windows)]
 fn scan_processes() {
-    let script = "$ErrorActionPreference='Stop'; Get-CimInstance Win32_Process | Select-Object ProcessId,Name,ExecutablePath | ConvertTo-Json -Compress";
+    let script = "[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new(); $ErrorActionPreference='Stop'; Get-CimInstance Win32_Process | Select-Object ProcessId,Name,ExecutablePath | ConvertTo-Json -Compress";
     let output = Command::new("powershell.exe")
         .args(["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script])
         .output()
@@ -108,9 +115,9 @@ fn scan_processes() {
             eprintln!("Could not parse the Windows process list: {e}");
             std::process::exit(2);
         });
-    let processes: Vec<serde_json::Value> = match value {
-        serde_json::Value::Array(items) => items,
-        serde_json::Value::Object(_) => vec![value],
+    let processes: Vec<serde_json::Value> = match &value {
+        serde_json::Value::Array(items) => items.clone(),
+        serde_json::Value::Object(_) => vec![value.clone()],
         serde_json::Value::Null => Vec::new(),
         _ => Vec::new(),
     };
