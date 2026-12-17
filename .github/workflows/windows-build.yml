@@ -1,29 +1,24 @@
 name: Windows build
-
 on:
   push:
     branches: [main, klewi-rust-qt]
   pull_request:
   workflow_dispatch:
-
 jobs:
   build:
     runs-on: windows-2022
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
-
       - name: Cache Cargo
         uses: Swatinem/rust-cache@v2
-
       - name: Build Rust scanners
         run: |
           cargo build --manifest-path engine/Cargo.toml --release --bin klewi-engine
           cargo build --manifest-path engine/Cargo.toml --release --bin klewi-recovery
-
+          cargo build --manifest-path engine/Cargo.toml --release --bin klewi-canary
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
@@ -32,23 +27,20 @@ jobs:
           target: desktop
           arch: win64_msvc2022_64
           cache: true
-
       - name: Configure Qt application
         run: cmake -S gui -B gui/build -DCMAKE_PREFIX_PATH="$env:Qt6_DIR"
-
       - name: Build Qt application
         run: cmake --build gui/build --config Release
-
       - name: Stage binaries and recovery launcher
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Copy-Item engine/target/release/klewi-engine.exe dist/
           Copy-Item engine/target/release/klewi-recovery.exe dist/
+          Copy-Item engine/target/release/klewi-canary.exe dist/
           Copy-Item gui/build/Release/KlewiAntivirus.exe dist/
           Copy-Item recovery/START-KLEWI-RECOVERY.cmd dist/
           windeployqt --release --no-translations dist/KlewiAntivirus.exe
-
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
         with:
