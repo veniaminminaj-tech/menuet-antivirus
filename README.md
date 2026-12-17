@@ -1,28 +1,29 @@
 # Klewi Antivirus
 
-Windows 10/11 defensive scanner built with a Rust detection engine and C++ / Qt 6 interface.
+Windows 10/11 file and process scanner. Rust detection engine, C++ / Qt 6 desktop interface.
+
+## Scan modes
+- **File:** inspect one selected file.
+- **Folder:** recursively inspect files in the selected folder and its subfolders.
+- **Running processes:** query the Windows process list through CIM, show the PID, process name and executable path, then inspect accessible executable files. Protected processes without a readable image path are counted as skipped. This does not inspect live process memory.
 
 ## Detection
-- SHA-256 hashes and file metadata.
-- Harmless EICAR test signature is reported separately as `THREAT_TEST`.
-- Rule-based indicators for cryptocurrency miners, credential stealers, ransomware behavior, suspicious trojan-like scripts, disguised executables and script hosts.
-- Risk score from 0 to 100, category, verdict and human-readable reasons.
-- Progress events are streamed from the engine so the desktop app can show files scanned, speed and an estimated remaining time.
-- Heuristic indicators are not proof of infection. False positives are possible; CLEAN does not guarantee a file is safe. Keep Microsoft Defender enabled.
+- SHA-256 and file metadata.
+- Harmless EICAR test signature.
+- Rule-based indicators for cryptocurrency miners, credential stealers, ransomware behavior, suspicious scripts and disguised executables.
+- Risk score, category, verdict and reasons.
+- Live progress, elapsed time, estimated remaining time and skipped count.
+
+Heuristic matches are indicators, not proof of infection. False positives are possible; CLEAN does not guarantee safety. Keep Microsoft Defender enabled. Klewi reports findings and does not automatically delete files or terminate processes.
 
 ## Desktop behavior
-- Closing the window hides Klewi in the Windows system tray.
-- Use the tray menu to reopen or exit the application.
-- The process remains visible and manageable in Windows Task Manager. Klewi does not block termination or hide its process.
-- Scans run asynchronously and can be stopped from the interface.
+Closing the window hides Klewi in the system tray. The process remains visible in Windows Task Manager and can be ended there. Scans run separately from the interface and can be stopped.
 
 ## Canary Wallet
-- Creates an explicitly fake `wallet.dat` decoy containing only a Klewi test marker and dummy metadata.
-- Never contains private keys, seed phrases, wallet database contents or funds.
-- Lightweight monitoring detects modification or deletion, not read-only opens.
+Creates a harmless fake `wallet.dat` with no keys, seed phrase, wallet database or funds. The lightweight watcher detects changes and deletion, not read-only opens.
 
 ## Offline recovery
-The recovery scanner can inspect an accessible folder or volume from Windows Recovery Environment and write a local JSON report. Drive letters can differ in WinRE. BitLocker-protected volumes must be unlocked through the normal Windows recovery process.
+The recovery scanner can inspect accessible folders or volumes in Windows Recovery Environment and save a JSON report. Drive letters may differ in WinRE; BitLocker volumes must be unlocked through normal recovery procedures.
 
 ## Build
-The GitHub Actions workflow builds the Rust engine, recovery scanner, Canary utility and Qt desktop application for Windows x64, then uploads a `KlewiAntivirus-Windows-x64` artifact.
+GitHub Actions builds the Rust engine, recovery scanner, Canary utility and Qt desktop application for Windows x64. The downloadable artifact is named `KlewiAntivirus-Windows-x64`.
