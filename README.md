@@ -1,24 +1,28 @@
 # Klewi Antivirus
 
-Windows 10/11 defensive scanner with a Rust detection engine and C++ / Qt 6 interface.
+Windows 10/11 defensive scanner built with a Rust detection engine and C++ / Qt 6 interface.
 
 ## Detection
-- SHA-256 hashes for inspected files.
-- Harmless EICAR test signature detection (reported as THREAT_TEST).
-- Heuristic indicators for suspicious script behavior, including encoded-command, dynamic-execution and download-related strings.
-- Detection of common double-extension disguises and PE executable content with a misleading extension.
-- Risk score (0–100) and human-readable reasons in JSON reports.
-- Shared detection module for desktop and offline recovery scanners.
+- SHA-256 hashes and file metadata.
+- Harmless EICAR test signature is reported separately as `THREAT_TEST`.
+- Rule-based indicators for cryptocurrency miners, credential stealers, ransomware behavior, suspicious trojan-like scripts, disguised executables and script hosts.
+- Risk score from 0 to 100, category, verdict and human-readable reasons.
+- Progress events are streamed from the engine so the desktop app can show files scanned, speed and an estimated remaining time.
+- Heuristic indicators are not proof of infection. False positives are possible; CLEAN does not guarantee a file is safe. Keep Microsoft Defender enabled.
+
+## Desktop behavior
+- Closing the window hides Klewi in the Windows system tray.
+- Use the tray menu to reopen or exit the application.
+- The process remains visible and manageable in Windows Task Manager. Klewi does not block termination or hide its process.
+- Scans run asynchronously and can be stopped from the interface.
 
 ## Canary Wallet
-- Creates an explicitly fake wallet.dat decoy containing only a Klewi test marker and dummy metadata.
-- Refuses to overwrite an existing wallet.dat.
-- Monitors the decoy for modification and deletion, recording local JSONL events.
-- Contains no private keys, seed phrases, wallet database, funds, or network callbacks.
-- This lightweight watcher does not detect read-only opens. Windows file-access auditing or a dedicated driver would be required for reliable open/access telemetry.
+- Creates an explicitly fake `wallet.dat` decoy containing only a Klewi test marker and dummy metadata.
+- Never contains private keys, seed phrases, wallet database contents or funds.
+- Lightweight monitoring detects modification or deletion, not read-only opens.
 
-## Important limitations
-Heuristics can produce false positives and are not proof that a file is malicious. CLEAN does not guarantee safety. This is not a replacement for Microsoft Defender or a commercial antivirus. Keep Windows Security enabled. The scanner does not execute, delete, quarantine or upload inspected files.
+## Offline recovery
+The recovery scanner can inspect an accessible folder or volume from Windows Recovery Environment and write a local JSON report. Drive letters can differ in WinRE. BitLocker-protected volumes must be unlocked through the normal Windows recovery process.
 
 ## Build
-From engine/: cargo build --release builds the default engine. Use cargo build --release --bin klewi-recovery for offline recovery and cargo build --release --bin klewi-canary for the Canary Wallet helper.
+The GitHub Actions workflow builds the Rust engine, recovery scanner, Canary utility and Qt desktop application for Windows x64, then uploads a `KlewiAntivirus-Windows-x64` artifact.
