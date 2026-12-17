@@ -1,32 +1,32 @@
 @echo off
 setlocal
-title Klewi Antivirus - Windows Recovery Environment
+title Klewi Антивирус — среда восстановления Windows
 color 0B
 :menu
 cls
 echo.
-echo  Klewi Antivirus - Windows Recovery Environment
+echo  Klewi Антивирус — среда восстановления Windows
 echo  -----------------------------------------------
-echo  1. Offline scan a Windows volume
-echo  2. View running processes (read-only)
+echo  1. Проверить том Windows автономно
+echo  2. Показать работающие процессы (только чтение)
 echo  3. Exit
 echo.
-echo  Drive letters may differ in WinRE. Use diskpart and list volume.
+echo  Буквы дисков в WinRE могут отличаться. Используйте diskpart и list volume.
 echo.
-choice /C 123 /N /M "Select an option: "
+choice /C 123 /N /M "Выберите действие: "
 if errorlevel 3 exit /b 0
 if errorlevel 2 goto :processes
 if errorlevel 1 goto :scan
 :scan
-set /p TARGET=Enter Windows volume letter (example D): 
+set /p TARGET=Введите букву тома Windows (например, D): 
 if "%TARGET%"=="" goto :bad
 set "TARGET=%TARGET:~0,1%:"
 if not exist "%TARGET%\NUL" goto :bad
 echo.
-echo Scanning %TARGET% ...
+echo Проверка %TARGET% ...
 "%~dp0klewi-recovery.exe" "%TARGET%\." --report "%~dp0klewi-recovery-report.json"
 echo.
-echo Report path: %~dp0klewi-recovery-report.json
+echo Путь к отчёту: %~dp0klewi-recovery-report.json
 pause
 goto :menu
 :processes
@@ -36,6 +36,6 @@ echo.
 pause
 goto :menu
 :bad
-echo Invalid or inaccessible drive. Check diskpart and list volume.
+echo Недопустимый или недоступный диск. Проверьте diskpart и list volume.
 pause
 goto :menu
