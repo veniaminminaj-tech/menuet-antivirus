@@ -7,6 +7,14 @@ Windows 10/11 file and process scanner. Rust detection engine, C++ / Qt 6 deskto
 - **Folder:** recursively inspect files in the selected folder and its subfolders.
 - **Running processes:** query the Windows process list through CIM, show the PID, process name and executable path, then inspect accessible executable files. Protected processes without a readable image path are counted as skipped. This does not inspect live process memory.
 
+## Embedded task manager
+- Live Windows process list with PID, executable path, CPU usage and working-set memory.
+- Automatic refresh, text search and sortable columns.
+- Double-click a process row to open its executable folder.
+- Ending a process requires confirmation; selected core Windows processes and Klewi itself are blocked. Windows access restrictions still apply.
+
+The task manager reads process metadata and performance counters; it does not inspect process memory contents. Ending a process can cause unsaved work to be lost.
+
 ## Detection
 - SHA-256 and file metadata.
 - Harmless EICAR test signature.
