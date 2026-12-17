@@ -1,6 +1,7 @@
 #include <QApplication>
 #include <QCloseEvent>
 #include <QColor>
+#include <QIcon>
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileDialog>
@@ -95,14 +96,14 @@ class MainWindow final : public QMainWindow {
     void updateEta() {
         if (!scanProcess || scanProcess->state() == QProcess::NotRunning) return;
         if (latestTotal <= 0) {
-            etaLabel->setText("Підрахунок об'єктів…");
+            etaLabel->setText("Подсчёт объектов…");
             return;
         }
         const double elapsed = scanClock.elapsed() / 1000.0;
         const double rate = latestScanned > 0 ? latestScanned / qMax(0.1, elapsed) : 0.0;
         const int remaining = qMax(0, latestTotal - latestScanned);
-        const QString eta = rate > 0.0 ? formatDuration(remaining / rate) : "обчислення…";
-        etaLabel->setText(QString("Минуло %1 · залишилось ~%2 · %3 об'єктів/с")
+        const QString eta = rate > 0.0 ? formatDuration(remaining / rate) : "вычисление…";
+        etaLabel->setText(QString("Прошло %1 · осталось ~%2 · %3 объектов/с")
             .arg(formatDuration(elapsed), eta, rate > 0.0 ? QString::number(rate, 'f', 1) : "—"));
     }
     void addFinding(const QJsonObject &item) {
@@ -147,7 +148,7 @@ class MainWindow final : public QMainWindow {
         latestScanned = object.value("scanned").toInt();
         latestSkipped = object.value("skipped").toInt();
         const QJsonArray findings = object.value("findings").toArray();
-        summary->setText(QString("Перевірено %1 · позначено %2 · пропущено %3")
+        summary->setText(QString("Проверено %1 · отмечено %2 · пропущено %3")
             .arg(latestScanned).arg(object.value("flagged").toInt()).arg(latestSkipped));
         progress->setRange(0, 1);
         progress->setValue(1);
@@ -176,14 +177,14 @@ class MainWindow final : public QMainWindow {
         scanProcess->deleteLater();
         scanProcess = nullptr;
         if (exitStatus != QProcess::NormalExit || exitCode != 0) {
-            stateLabel->setText("Помилка перевірки");
-            QMessageBox::warning(this, "Klewi", "Не вдалося завершити перевірку. Перевір шлях і права доступу.");
+            stateLabel->setText("Ошибка проверки");
+            QMessageBox::warning(this, "Klewi", "Не удалось завершить проверку. Проверьте путь и права доступа.");
         }
     }
     void startScan(const QStringList &arguments, const QString &scope) {
         const QString engine = enginePath();
         if (engine.isEmpty() || !QFileInfo::exists(engine)) {
-            QMessageBox::critical(this, "Klewi", "Не знайдено klewi-engine.exe поруч із програмою.");
+            QMessageBox::critical(this, "Klewi", "Не найден klewi-engine.exe рядом с программой.");
             return;
         }
         if (scanProcess) return;
@@ -192,9 +193,9 @@ class MainWindow final : public QMainWindow {
         latestScanned = latestTotal = latestSkipped = 0;
         outputBuffer.clear();
         progress->setRange(0, 0);
-        summary->setText("Підготовка…");
-        etaLabel->setText("Оцінка часу з'явиться після підрахунку об'єктів.");
-        stateLabel->setText("Перевірка: " + scope);
+        summary->setText("Подготовка…");
+        etaLabel->setText("Оценка времени появится после подсчёта объектов.");
+        stateLabel->setText("Проверка: " + scope);
         setScanButtons(false);
         scanClock.start();
         scanProcess = new QProcess(this);
@@ -209,25 +210,25 @@ class MainWindow final : public QMainWindow {
         etaTimer->start(500);
     }
     void scanFile() {
-        const QString selected = QFileDialog::getOpenFileName(this, "Вибрати файл");
+        const QString selected = QFileDialog::getOpenFileName(this, "Выбрать файл");
         if (!selected.isEmpty()) {
             targetEdit->setText(selected);
-            startScan({selected}, "файлу");
+            startScan({selected}, "файла");
         }
     }
     void scanFolder() {
-        const QString selected = QFileDialog::getExistingDirectory(this, "Вибрати папку");
+        const QString selected = QFileDialog::getExistingDirectory(this, "Выбрать папку");
         if (!selected.isEmpty()) {
             targetEdit->setText(selected);
             startScan({selected}, "папки");
         }
     }
     void scanProcesses() {
-        startScan({"--processes"}, "процесів");
+        startScan({"--processes"}, "процессов");
     }
     void stopScan() {
         if (scanProcess && scanProcess->state() != QProcess::NotRunning) {
-            stateLabel->setText("Зупинка…");
+            stateLabel->setText("Остановка…");
             scanProcess->terminate();
             QTimer::singleShot(2000, this, [this] {
                 if (scanProcess && scanProcess->state() != QProcess::NotRunning)
@@ -238,7 +239,7 @@ class MainWindow final : public QMainWindow {
     void createCanary() {
         const QString tool = canaryPath(), dir = canaryDirectory->text().trimmed();
         if (tool.isEmpty() || !QFileInfo::exists(tool) || dir.isEmpty()) {
-            QMessageBox::warning(this, "Canary Wallet", "Вкажи папку та перевір наявність klewi-canary.exe.");
+            QMessageBox::warning(this, "Canary Wallet", "Укажите папку и проверьте наличие klewi-canary.exe.");
             return;
         }
         QProcess process;
@@ -248,12 +249,12 @@ class MainWindow final : public QMainWindow {
             return;
         }
         canaryFile->setText(QDir(dir).filePath("wallet.dat"));
-        canaryStatus->setText("Тестовий файл створено. Ключів і коштів немає.");
+        canaryStatus->setText("Тестовый файл создан. Ключей и средств нет.");
     }
     void startCanaryWatch() {
         const QString tool = canaryPath(), file = canaryFile->text().trimmed();
         if (tool.isEmpty() || !QFileInfo::exists(tool) || !QFileInfo::exists(file)) {
-            QMessageBox::warning(this, "Canary Wallet", "Спочатку створи або вибери тестовий wallet.dat.");
+            QMessageBox::warning(this, "Canary Wallet", "Сначала создайте или выберите тестовый wallet.dat.");
             return;
         }
         if (canaryProcess && canaryProcess->state() != QProcess::NotRunning) return;
@@ -261,26 +262,26 @@ class MainWindow final : public QMainWindow {
         connect(canaryProcess, &QProcess::readyReadStandardOutput, this, [this] {
             const QString out = QString::fromUtf8(canaryProcess->readAllStandardOutput()).trimmed();
             if (out.contains("CANARY_TRIGGERED"))
-                canaryStatus->setText("Спрацював маркер. Перевір klewi-canary-events.jsonl.");
+                canaryStatus->setText("Сработал маркер. Проверьте klewi-canary-events.jsonl.");
             else if (out.contains("WATCHING"))
-                canaryStatus->setText("Контроль змін і видалення. Просте читання не фіксується.");
+                canaryStatus->setText("Контроль изменений и удаления. Обычное чтение не фиксируется.");
         });
         connect(canaryProcess, &QProcess::readyReadStandardError, this, [this] {
             canaryStatus->setText(QString::fromUtf8(canaryProcess->readAllStandardError()).trimmed());
         });
         canaryProcess->start(tool, {"watch", file});
         if (!canaryProcess->waitForStarted(5000)) {
-            canaryStatus->setText("Не вдалося запустити монітор.");
+            canaryStatus->setText("Не удалось запустить монитор.");
             return;
         }
-        canaryStatus->setText("Запуск монітора…");
+        canaryStatus->setText("Запуск монитора…");
     }
     void stopCanaryWatch() {
         if (canaryProcess && canaryProcess->state() != QProcess::NotRunning) {
             canaryProcess->terminate();
             if (!canaryProcess->waitForFinished(2000)) canaryProcess->kill();
         }
-        if (canaryStatus) canaryStatus->setText("Монітор зупинено.");
+        if (canaryStatus) canaryStatus->setText("Монитор остановлен.");
     }
 
     static quint64 fileTimeValue(const FILETIME &time) {
@@ -312,7 +313,7 @@ class MainWindow final : public QMainWindow {
         }
         HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
         if (snapshot == INVALID_HANDLE_VALUE) {
-            stateLabel->setText("Не вдалося отримати список процесів");
+            stateLabel->setText("Не вдалося отримати список процессов");
             return;
         }
         processTable->setSortingEnabled(false);
@@ -324,7 +325,7 @@ class MainWindow final : public QMainWindow {
             do {
                 const DWORD pid = entry.th32ProcessID;
                 const QString name = QString::fromWCharArray(entry.szExeFile);
-                QString path = "Недоступний";
+                QString path = "Недоступен";
                 QString memory = "—";
                 QString cpu = "—";
                 HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ, FALSE, pid);
@@ -364,16 +365,16 @@ class MainWindow final : public QMainWindow {
         CloseHandle(snapshot);
         processTable->setSortingEnabled(true);
         filterProcesses(processSearch->text());
-        stateLabel->setText(QString("Процесів у списку: %1").arg(processTable->rowCount()));
+        stateLabel->setText(QString("Процессов в списке: %1").arg(processTable->rowCount()));
 #else
-        stateLabel->setText("Диспетчер процесів доступний лише у Windows");
+        stateLabel->setText("Диспетчер процессов доступний лише у Windows");
 #endif
     }
     void endSelectedProcess() {
 #ifdef Q_OS_WIN
         const int row = processTable->currentRow();
         if (row < 0 || !processTable->item(row, 1)) {
-            QMessageBox::information(this, "Диспетчер завдань", "Вибери процес у списку.");
+            QMessageBox::information(this, "Диспетчер задач", "Выберите процесс в списке.");
             return;
         }
         const DWORD pid = processTable->item(row, 1)->data(Qt::UserRole).toUInt();
@@ -384,43 +385,43 @@ class MainWindow final : public QMainWindow {
             "svchost.exe", "fontdrvhost.exe", "dwm.exe"
         };
         if (pid == 0 || pid == 4 || pid == GetCurrentProcessId()) {
-            QMessageBox::warning(this, "Завершення процесу", "Цей системний процес або сам Klewi не можна завершити звідси.");
+            QMessageBox::warning(this, "Завершение процесса", "Этот системный процесс или сам Klewi нельзя завершить отсюда.");
             return;
         }
         for (const QString &protectedName : protectedNames) {
             if (name.compare(protectedName, Qt::CaseInsensitive) == 0) {
-                QMessageBox::warning(this, "Завершення процесу", "Завершення цього системного процесу заблоковано.");
+                QMessageBox::warning(this, "Завершение процесса", "Завершение этого системного процесса заблокировано.");
                 return;
             }
         }
-        const auto answer = QMessageBox::question(this, "Завершити процес",
-            QString("Завершити %1 (PID %2)? Незбережені дані програми можуть бути втрачені.")
+        const auto answer = QMessageBox::question(this, "Завершить процесс",
+            QString("Завершить %1 (PID %2)? Несохранённые данные программы могут быть потеряны.")
                 .arg(name).arg(pid),
             QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
         if (answer != QMessageBox::Yes) return;
         HANDLE process = OpenProcess(PROCESS_TERMINATE, FALSE, pid);
         if (!process) {
-            QMessageBox::warning(this, "Завершення процесу",
-                "Windows не надала доступ. Можливо, потрібні права адміністратора або процес уже завершився.");
+            QMessageBox::warning(this, "Завершение процесса",
+                "Windows не предоставила доступ. Возможно, нужны права администратора или процесс уже завершился.");
             return;
         }
         const BOOL terminated = TerminateProcess(process, 1);
         CloseHandle(process);
         if (!terminated)
-            QMessageBox::warning(this, "Завершення процесу", "Windows не змогла завершити процес.");
+            QMessageBox::warning(this, "Завершение процесса", "Windows не удалось завершить процесс.");
         else
             refreshProcesses();
 #else
-        QMessageBox::information(this, "Диспетчер завдань", "Ця функція доступна лише у Windows.");
+        QMessageBox::information(this, "Диспетчер задач", "Эта функция доступна только в Windows.");
 #endif
     }
 
     void setupTray() {
         tray = new QSystemTrayIcon(this);
-        tray->setIcon(style()->standardIcon(QStyle::SP_ComputerIcon));
+        tray->setIcon(QIcon(":/icons/klewi.ico"));
         tray->setToolTip("Klewi Antivirus");
         auto *menu = new QMenu(this);
-        auto *openAction = menu->addAction("Відкрити Klewi");
+        auto *openAction = menu->addAction("Открыть Klewi");
         connect(openAction, &QAction::triggered, this, [this] {
             showNormal(); raise(); activateWindow();
         });
@@ -442,11 +443,12 @@ protected:
         }
         event->ignore();
         QMessageBox::information(this, "Klewi",
-            "Системний трей недоступний. Програма залишиться відкритою.");
+            "Системный трей недоступен. Программа останется открытой.");
     }
 public:
     MainWindow() {
-        setWindowTitle("Klewi Antivirus");
+        setWindowTitle("Klewi Антивирус");
+        setWindowIcon(QIcon(":/icons/klewi.ico"));
         resize(1180, 720);
         auto *central = new QWidget(this);
         auto *layout = new QVBoxLayout(central);
@@ -473,10 +475,10 @@ public:
         auto *scanLayout = new QVBoxLayout(scanTab);
         scanLayout->setContentsMargins(10, 12, 10, 10);
         auto *modeRow = new QHBoxLayout();
-        fileButton = new QPushButton("Перевірити файл");
-        folderButton = new QPushButton("Перевірити папку");
-        processButton = new QPushButton("Перевірити процеси");
-        stopButton = new QPushButton("Зупинити");
+        fileButton = new QPushButton("Проверить файл");
+        folderButton = new QPushButton("Проверить папку");
+        processButton = new QPushButton("Проверить процессы");
+        stopButton = new QPushButton("Остановить");
         stopButton->setEnabled(false);
         connect(fileButton, &QPushButton::clicked, this, [this] { scanFile(); });
         connect(folderButton, &QPushButton::clicked, this, [this] { scanFolder(); });
@@ -490,14 +492,14 @@ public:
 
         targetEdit = new QLineEdit();
         targetEdit->setReadOnly(true);
-        targetEdit->setPlaceholderText("Вибраний шлях до файлу або папки");
-        summary = new QLabel("Перевірка ще не запускалась.");
+        targetEdit->setPlaceholderText("Вибраний шлях до файла або папки");
+        summary = new QLabel("Проверка ещё не запускалась.");
         progress = new QProgressBar();
         progress->setTextVisible(false);
         progress->setFixedHeight(5);
         etaLabel = new QLabel("Орієнтовний час буде показано під час перевірки.");
         results = new QTableWidget(0, 6);
-        results->setHorizontalHeaderLabels({"Статус", "Категорія", "Ризик", "Файл / процес", "SHA-256", "Причина"});
+        results->setHorizontalHeaderLabels({"Статус", "Категория", "Риск", "Файл / процесс", "SHA-256", "Причина"});
         results->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
         results->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
         results->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
@@ -514,20 +516,20 @@ public:
         scanLayout->addWidget(progress);
         scanLayout->addWidget(etaLabel);
         scanLayout->addWidget(results, 1);
-        tabs->addTab(scanTab, "Перевірка");
+        tabs->addTab(scanTab, "Проверка");
 
         auto *processTab = new QWidget();
         auto *processLayout = new QVBoxLayout(processTab);
         auto *processToolbar = new QHBoxLayout();
         processSearch = new QLineEdit();
-        processSearch->setPlaceholderText("Пошук за назвою, PID або шляхом…");
-        auto *refreshButton = new QPushButton("Оновити");
-        auto *endButton = new QPushButton("Завершити процес");
+        processSearch->setPlaceholderText("Поиск по имени, PID или пути…");
+        auto *refreshButton = new QPushButton("Обновить");
+        auto *endButton = new QPushButton("Завершить процесс");
         processToolbar->addWidget(processSearch, 1);
         processToolbar->addWidget(refreshButton);
         processToolbar->addWidget(endButton);
         processTable = new QTableWidget(0, 5);
-        processTable->setHorizontalHeaderLabels({"Процес", "PID", "CPU", "Пам'ять", "Шлях до файлу"});
+        processTable->setHorizontalHeaderLabels({"Процес", "PID", "ЦП", "Память", "Шлях до файла"});
         processTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
         processTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
         processTable->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
@@ -549,37 +551,37 @@ public:
         });
         processLayout->addLayout(processToolbar);
         processLayout->addWidget(processTable, 1);
-        auto *processNote = new QLabel("CPU та пам'ять оновлюються автоматично. Подвійне натискання відкриває папку виконуваного файлу. Доступ до системних процесів обмежено Windows.");
+        auto *processNote = new QLabel("ЦП та пам'ять оновлюються автоматично. Подвійне натискання відкриває папку виконуваного файла. Доступ до системних процессов обмежено Windows.");
         processNote->setWordWrap(true);
         processLayout->addWidget(processNote);
-        tabs->addTab(processTab, "Диспетчер завдань");
+        tabs->addTab(processTab, "Диспетчер задач");
 
         auto *canaryTab = new QWidget();
         auto *canaryLayout = new QVBoxLayout(canaryTab);
-        auto *info = new QLabel("Тестовий wallet.dat без ключів і коштів. Монітор фіксує зміну або видалення, але не звичайне читання.");
+        auto *info = new QLabel("Тестовый wallet.dat без ключей и средств. Монитор фиксирует изменение или удаление, но не обычное чтение.");
         info->setWordWrap(true);
         canaryDirectory = new QLineEdit();
-        canaryDirectory->setPlaceholderText("Папка для тестового файлу");
-        auto *choose = new QPushButton("Огляд");
+        canaryDirectory->setPlaceholderText("Папка для тестового файла");
+        auto *choose = new QPushButton("Обзор");
         connect(choose, &QPushButton::clicked, this, [this] {
-            const QString dir = QFileDialog::getExistingDirectory(this, "Вибрати папку");
+            const QString dir = QFileDialog::getExistingDirectory(this, "Выбрать папку");
             if (!dir.isEmpty()) canaryDirectory->setText(dir);
         });
         auto *dirRow = new QHBoxLayout();
         dirRow->addWidget(canaryDirectory, 1);
         dirRow->addWidget(choose);
-        auto *create = new QPushButton("Створити тестовий wallet.dat");
+        auto *create = new QPushButton("Создать тестовый wallet.dat");
         connect(create, &QPushButton::clicked, this, [this] { createCanary(); });
         canaryFile = new QLineEdit();
-        canaryFile->setPlaceholderText("Шлях до тестового wallet.dat");
-        auto *watch = new QPushButton("Стежити");
-        auto *stopWatch = new QPushButton("Зупинити");
+        canaryFile->setPlaceholderText("Путь к тестовому wallet.dat");
+        auto *watch = new QPushButton("Следить");
+        auto *stopWatch = new QPushButton("Остановить");
         connect(watch, &QPushButton::clicked, this, [this] { startCanaryWatch(); });
         connect(stopWatch, &QPushButton::clicked, this, [this] { stopCanaryWatch(); });
         auto *watchRow = new QHBoxLayout();
         watchRow->addWidget(watch);
         watchRow->addWidget(stopWatch);
-        canaryStatus = new QLabel("Монітор не запущено.");
+        canaryStatus = new QLabel("Монитор не запущен.");
         canaryStatus->setWordWrap(true);
         canaryLayout->addWidget(info);
         canaryLayout->addLayout(dirRow);
@@ -622,6 +624,8 @@ public:
 
 int main(int argc, char *argv[]) {
     QApplication app(argc, argv);
+    QApplication::setApplicationName("Klewi Антивирус");
+    QApplication::setWindowIcon(QIcon(":/icons/klewi.ico"));
     QApplication::setQuitOnLastWindowClosed(false);
     MainWindow window;
     window.show();
