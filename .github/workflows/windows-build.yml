@@ -27,6 +27,45 @@ jobs:
           target: desktop
           arch: win64_msvc2022_64
           cache: true
+      - name: Generate application icon
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $bitmap = New-Object System.Drawing.Bitmap 256, 256
+          $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+          $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+          $graphics.Clear([System.Drawing.Color]::FromArgb(23, 35, 52))
+          $shield = New-Object System.Drawing.Drawing2D.GraphicsPath
+          $points = @(
+            [System.Drawing.Point]::new(128, 24),
+            [System.Drawing.Point]::new(208, 55),
+            [System.Drawing.Point]::new(198, 145),
+            [System.Drawing.Point]::new(128, 222),
+            [System.Drawing.Point]::new(58, 145),
+            [System.Drawing.Point]::new(48, 55)
+          )
+          $shield.AddPolygon($points)
+          $fill = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(46, 164, 220))
+          $graphics.FillPath($fill, $shield)
+          $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::White, 17)
+          $pen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
+          $pen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
+          $graphics.DrawLines($pen, @(
+            [System.Drawing.Point]::new(88, 124),
+            [System.Drawing.Point]::new(116, 151),
+            [System.Drawing.Point]::new(170, 96)
+          ))
+          New-Item -ItemType Directory -Force gui | Out-Null
+          $icon = [System.Drawing.Icon]::FromHandle($bitmap.GetHicon())
+          $stream = [System.IO.File]::Create("gui/klewi.ico")
+          $icon.Save($stream)
+          $stream.Dispose()
+          $icon.Dispose()
+          $pen.Dispose()
+          $fill.Dispose()
+          $shield.Dispose()
+          $graphics.Dispose()
+          $bitmap.Dispose()
       - name: Configure Qt application
         run: cmake -S gui -B gui/build -DCMAKE_PREFIX_PATH="$env:Qt6_DIR"
       - name: Build Qt application
