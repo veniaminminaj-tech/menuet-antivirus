@@ -1,40 +1,40 @@
-# Klewi Antivirus
+# Klewi Антивирус
 
-Windows 10/11 file and process scanner. Rust detection engine, C++ / Qt 6 desktop interface.
+Антивирусный сканер файлов и процессов для Windows 10/11. Движок обнаружения написан на Rust, графический интерфейс — на C++ / Qt 6.
 
-## Scan modes
-- **File:** inspect one selected file.
-- **Folder:** recursively inspect files in the selected folder and its subfolders.
-- **Running processes:** query the Windows process list through CIM, show the PID, process name and executable path, then inspect accessible executable files. Protected processes without a readable image path are counted as skipped. This does not inspect live process memory.
+## Режимы проверки
+- **Файл:** проверка выбранного файла.
+- **Папка:** рекурсивная проверка файлов в выбранной папке и вложенных каталогах.
+- **Работающие процессы:** получение списка процессов Windows через CIM, отображение PID, имени процесса и пути к исполняемому файлу, затем проверка доступных исполняемых файлов. Защищённые процессы без доступного пути учитываются как пропущенные. Содержимое памяти процессов не анализируется.
 
-## Embedded task manager
-- Live Windows process list with PID, executable path, CPU usage and working-set memory.
-- Automatic refresh, text search and sortable columns.
-- Double-click a process row to open its executable folder.
-- Ending a process requires confirmation; selected core Windows processes and Klewi itself are blocked. Windows access restrictions still apply.
+## Диспетчер задач
+- Список процессов Windows с PID, путём к исполняемому файлу, загрузкой ЦП и используемой оперативной памятью.
+- Автоматическое обновление, поиск и сортировка.
+- Двойной щелчок по процессу открывает папку исполняемого файла.
+- Завершение процесса требует подтверждения; завершение ряда системных процессов и самого Klewi заблокировано. Остальные ограничения доступа определяет Windows.
 
-The task manager reads process metadata and performance counters; it does not inspect process memory contents. Ending a process can cause unsaved work to be lost.
+Диспетчер показывает метаданные процессов и показатели производительности, но не анализирует содержимое их памяти. Завершение процесса может привести к потере несохранённых данных.
 
-## Detection
-- SHA-256 and file metadata.
-- Harmless EICAR test signature.
-- Rule-based indicators for cryptocurrency miners, credential stealers, ransomware behavior, suspicious scripts and disguised executables.
-- Risk score, category, verdict and reasons.
-- Live progress, elapsed time, estimated remaining time and skipped count.
+## Обнаружение
+- SHA-256 и метаданные файлов.
+- Безвредная тестовая сигнатура EICAR.
+- Эвристические индикаторы майнеров, похитителей учётных данных, поведения программ-вымогателей, подозрительных сценариев и замаскированных исполняемых файлов.
+- Оценка риска, категория, вердикт и причины обнаружения.
+- Отображение хода проверки, прошедшего и примерного оставшегося времени, а также числа пропущенных объектов.
 
-Heuristic matches are indicators, not proof of infection. False positives are possible; CLEAN does not guarantee safety. Keep Microsoft Defender enabled. Klewi reports findings and does not automatically delete files or terminate processes.
+Эвристические совпадения — это индикаторы, а не доказательство заражения. Возможны ложные срабатывания; статус CLEAN не гарантирует безопасность. Не отключайте Microsoft Defender. Klewi сообщает о находках, но автоматически не удаляет файлы и не завершает процессы.
 
-## Desktop behavior
-Closing the window hides Klewi in the system tray. The process remains visible in Windows Task Manager and can be ended there. Scans run separately from the interface and can be stopped.
+## Работа в фоне
+Закрытие окна скрывает Klewi в системном трее. Процесс остаётся видимым в диспетчере задач Windows. Проверку можно остановить из интерфейса.
 
 ## Canary Wallet
-Creates a harmless fake `wallet.dat` with no keys, seed phrase, wallet database or funds. The lightweight watcher detects changes and deletion, not read-only opens.
+Создаёт безвредный тестовый файл `wallet.dat`, в котором нет ключей, seed-фразы, базы кошелька или средств. Небольшой монитор обнаруживает изменение и удаление файла, но не обычное чтение.
 
-## Startup mode selector
-Run `START-KLEWI.cmd` from the downloaded build folder. It offers **Normal Windows** (opens the Qt desktop app) or **Recovery Environment** (opens the console recovery tools). The launcher detects WinRE; the desktop app cannot be started as normal Windows while WinRE is active, so boot back into Windows to use that mode. Choosing recovery tools while normal Windows is running does not make the scan offline; a truly offline scan requires booting into WinRE first.
+## Выбор режима запуска
+Запустите `START-KLEWI.cmd` из папки сборки. Он предлагает обычную Windows (графический интерфейс) или среду восстановления (консольные инструменты). Запускатель определяет WinRE. Графический интерфейс нельзя запустить как обычную Windows, пока система работает в WinRE: для этого загрузитесь в обычную Windows и запустите файл снова. Выбор средств восстановления из обычной Windows не делает проверку автономной; для настоящей автономной проверки сначала загрузитесь в WinRE.
 
-## Offline recovery
-The recovery utility can inspect accessible folders or volumes in Windows Recovery Environment, save a JSON report, and display a read-only list of running processes using the native Windows process snapshot API. The recovery task list does not terminate processes or inspect their memory. Drive letters may differ in WinRE; BitLocker volumes must be unlocked through normal recovery procedures.
+## Автономное восстановление
+Утилита восстановления может проверять доступные папки и тома в среде восстановления Windows, сохранять JSON-отчёт и показывать список работающих процессов только для чтения с помощью штатного API Windows. Она не завершает процессы и не анализирует их память. Буквы дисков в WinRE могут отличаться; тома BitLocker необходимо предварительно разблокировать штатными средствами.
 
-## Build
-GitHub Actions builds the Rust engine, recovery scanner, Canary utility and Qt desktop application for Windows x64. The downloadable artifact is named `KlewiAntivirus-Windows-x64`.
+## Сборка
+GitHub Actions собирает движок Rust, утилиту восстановления, Canary и графическое приложение Qt для Windows x64. Артефакт сборки называется `KlewiAntivirus-Windows-x64`.
