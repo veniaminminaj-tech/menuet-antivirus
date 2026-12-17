@@ -31,7 +31,7 @@ Closing the window hides Klewi in the system tray. The process remains visible i
 Creates a harmless fake `wallet.dat` with no keys, seed phrase, wallet database or funds. The lightweight watcher detects changes and deletion, not read-only opens.
 
 ## Offline recovery
-The recovery scanner can inspect accessible folders or volumes in Windows Recovery Environment and save a JSON report. Drive letters may differ in WinRE; BitLocker volumes must be unlocked through normal recovery procedures.
+The recovery utility can inspect accessible folders or volumes in Windows Recovery Environment, save a JSON report, and display a read-only list of running processes when `tasklist.exe` is available in that WinRE image. The recovery task list does not terminate processes or inspect their memory. Drive letters may differ in WinRE; BitLocker volumes must be unlocked through normal recovery procedures.
 
 ## Build
 GitHub Actions builds the Rust engine, recovery scanner, Canary utility and Qt desktop application for Windows x64. The downloadable artifact is named `KlewiAntivirus-Windows-x64`.
