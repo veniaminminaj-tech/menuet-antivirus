@@ -36,7 +36,7 @@ jobs:
           $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
           $graphics.Clear([System.Drawing.Color]::FromArgb(23, 35, 52))
           $shield = New-Object System.Drawing.Drawing2D.GraphicsPath
-          $points = @(
+          [System.Drawing.Point[]]$points = @(
             [System.Drawing.Point]::new(128, 24),
             [System.Drawing.Point]::new(208, 55),
             [System.Drawing.Point]::new(198, 145),
@@ -50,11 +50,12 @@ jobs:
           $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::White, 17)
           $pen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
           $pen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
-          $graphics.DrawLines($pen, @(
+          [System.Drawing.Point[]]$checkPoints = @(
             [System.Drawing.Point]::new(88, 124),
             [System.Drawing.Point]::new(116, 151),
             [System.Drawing.Point]::new(170, 96)
-          ))
+          )
+          $graphics.DrawLines($pen, $checkPoints)
           New-Item -ItemType Directory -Force gui | Out-Null
           $icon = [System.Drawing.Icon]::FromHandle($bitmap.GetHicon())
           $stream = [System.IO.File]::Create("gui/klewi.ico")
