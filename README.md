@@ -30,6 +30,9 @@ Closing the window hides Klewi in the system tray. The process remains visible i
 ## Canary Wallet
 Creates a harmless fake `wallet.dat` with no keys, seed phrase, wallet database or funds. The lightweight watcher detects changes and deletion, not read-only opens.
 
+## Startup mode selector
+Run `START-KLEWI.cmd` from the downloaded build folder. It offers **Normal Windows** (opens the Qt desktop app) or **Recovery Environment** (opens the console recovery tools). The launcher detects WinRE; the desktop app cannot be started as normal Windows while WinRE is active, so boot back into Windows to use that mode. Choosing recovery tools while normal Windows is running does not make the scan offline; a truly offline scan requires booting into WinRE first.
+
 ## Offline recovery
 The recovery utility can inspect accessible folders or volumes in Windows Recovery Environment, save a JSON report, and display a read-only list of running processes using the native Windows process snapshot API. The recovery task list does not terminate processes or inspect their memory. Drive letters may differ in WinRE; BitLocker volumes must be unlocked through normal recovery procedures.
 
