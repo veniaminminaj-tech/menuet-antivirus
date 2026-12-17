@@ -4,7 +4,7 @@ use std::{fs, path::Path};
 
 const EICAR: &[u8] = br"X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*";
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 pub struct Finding {
     pub path: String,
     pub sha256: String,
