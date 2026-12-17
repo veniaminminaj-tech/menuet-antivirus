@@ -1,6 +1,6 @@
 @echo off
 setlocal
-title Klewi Antivirus
+title Klewi Антивирус
 color 0B
 set "IN_WINRE=0"
 reg query "HKLM\SYSTEM\CurrentControlSet\Control\MiniNT" >nul 2>&1
@@ -11,19 +11,19 @@ cls
 echo.
 echo  KLEWI ANTIVIRUS
 echo  -----------------------------------------
-echo  Choose startup mode:
+echo  Выберите режим запуска:
 echo.
-echo  1. Normal Windows - Desktop antivirus
-echo  2. Recovery Environment - Offline tools
-echo  3. Exit
+echo  1. Обычная Windows — антивирус с интерфейсом
+echo  2. Среда восстановления — автономные инструменты
+echo  3. Выход
 echo.
 if "%IN_WINRE%"=="1" (
-  echo  Current environment: Windows Recovery Environment
+  echo  Текущая среда: среда восстановления Windows
 ) else (
-  echo  Current environment: Normal Windows
+  echo  Текущая среда: обычная Windows
 )
 echo.
-choice /C 123 /N /M "Select mode: "
+choice /C 123 /N /M "Выберите режим: "
 if errorlevel 3 exit /b 0
 if errorlevel 2 goto :recovery
 if errorlevel 1 goto :normal
@@ -31,14 +31,14 @@ if errorlevel 1 goto :normal
 :normal
 if "%IN_WINRE%"=="1" (
   echo.
-  echo The desktop application cannot start as normal Windows from WinRE.
-  echo Exit WinRE and boot Windows, then run START-KLEWI.cmd again.
+  echo Графический интерфейс нельзя запустить как обычную Windows из WinRE.
+  echo Выход WinRE and boot Windows, then run START-KLEWI.cmd again.
   pause
   goto :menu
 )
 if not exist "%~dp0KlewiAntivirus.exe" (
   echo.
-  echo KlewiAntivirus.exe was not found beside this launcher.
+  echo Рядом с этим файлом не найден KlewiAntivirus.exe.
   pause
   goto :menu
 )
@@ -48,7 +48,7 @@ exit /b 0
 :recovery
 if not exist "%~dp0klewi-recovery.exe" (
   echo.
-  echo klewi-recovery.exe was not found beside this launcher.
+  echo Рядом с этим файлом не найден klewi-recovery.exe.
   pause
   goto :menu
 )
@@ -56,7 +56,7 @@ if exist "%~dp0START-KLEWI-RECOVERY.cmd" (
   call "%~dp0START-KLEWI-RECOVERY.cmd"
 ) else (
   echo.
-  echo Recovery launcher was not found.
+  echo Файл запуска средств восстановления не найден.
   pause
 )
 goto :menu
