@@ -28,6 +28,10 @@
 #include <QTimer>
 #include <QStyle>
 #include <QTableWidgetItem>
+#include <QSettings>
+#include <QSaveFile>
+#include <QTextStream>
+#include <QStringConverter>
 #include <QAction>
 #include <QHash>
 #include <QDesktopServices>
@@ -62,6 +66,9 @@ class MainWindow final : public QMainWindow {
     QProcess *scanProcess{};
     QSystemTrayIcon *tray{};
     QTimer *etaTimer{};
+    QLineEdit *licenseEdit{};
+    QLabel *licenseStatus{};
+    QPushButton *proExportButton{};
     QElapsedTimer scanClock;
     QByteArray outputBuffer;
     int latestScanned{};
@@ -284,6 +291,77 @@ class MainWindow final : public QMainWindow {
         if (canaryStatus) canaryStatus->setText("Монитор остановлен.");
     }
 
+    bool verifyProKey(const QString &key, QString *licenseId = nullptr) {
+        const QString engine = enginePath();
+        if (engine.isEmpty() || !QFileInfo::exists(engine)) return false;
+        QProcess verifier;
+        verifier.start(engine, {"--verify-license", key});
+        if (!verifier.waitForStarted(5000) || !verifier.waitForFinished(10000)) {
+            verifier.kill();
+            return false;
+        }
+        if (verifier.exitStatus() != QProcess::NormalExit || verifier.exitCode() != 0)
+            return false;
+        const QString output = QString::fromUtf8(verifier.readAllStandardOutput()).trimmed();
+        if (!output.startsWith("VALID:")) return false;
+        if (licenseId) *licenseId = output.mid(6).trimmed();
+        return true;
+    }
+    void loadProLicense() {
+        QSettings settings("Klewi", "KlewiAntivirus");
+        const QString key = settings.value("pro/licenseKey").toString();
+        QString id;
+        const bool active = !key.isEmpty() && verifyProKey(key, &id);
+        proExportButton->setEnabled(active);
+        licenseStatus->setText(active
+            ? QString("Klewi Pro активирован · %1 · без срока действия").arg(id)
+            : "Бесплатная версия · лицензия Pro не активирована");
+    }
+    void activatePro() {
+        const QString key = licenseEdit->text().trimmed();
+        QString id;
+        if (!verifyProKey(key, &id)) {
+            QMessageBox::warning(this, "Klewi Pro", "Ключ недействителен. Проверьте его и повторите попытку.");
+            return;
+        }
+        QSettings settings("Klewi", "KlewiAntivirus");
+        settings.setValue("pro/licenseKey", key);
+        proExportButton->setEnabled(true);
+        licenseStatus->setText(QString("Klewi Pro активирован · %1 · без срока действия").arg(id));
+        QMessageBox::information(this, "Klewi Pro", "Лицензия успешно активирована на этом компьютере.");
+    }
+    void exportReportCsv() {
+        if (!proExportButton->isEnabled()) return;
+        const QString path = QFileDialog::getSaveFileName(this, "Экспорт отчёта Klewi Pro",
+            "Klewi-report.csv", "CSV (*.csv)");
+        if (path.isEmpty()) return;
+        QSaveFile file(path);
+        if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+            QMessageBox::warning(this, "Экспорт отчёта", "Не удалось создать файл отчёта.");
+            return;
+        }
+        file.write("\xEF\xBB\xBF", 3);
+        QTextStream stream(&file);
+        stream.setEncoding(QStringConverter::Utf8);
+        auto field = [](QString value) {
+            value.replace("\"", "\"\"");
+            return "\"" + value + "\"";
+        };
+        stream << "Статус;Категория;Риск;Файл / процесс;SHA-256;Причина\n";
+        for (int row = 0; row < results->rowCount(); ++row) {
+            QStringList values;
+            for (int col = 0; col < results->columnCount(); ++col)
+                values << field(results->item(row, col) ? results->item(row, col)->text() : QString());
+            stream << values.join(';') << "\n";
+        }
+        stream.flush();
+        if (!file.commit()) {
+            QMessageBox::warning(this, "Экспорт отчёта", "Не удалось сохранить отчёт.");
+            return;
+        }
+        QMessageBox::information(this, "Экспорт отчёта", "CSV-отчёт сохранён.");
+    }
+
     static quint64 fileTimeValue(const FILETIME &time) {
         ULARGE_INTEGER value{};
         value.LowPart = time.dwLowDateTime;
@@ -489,6 +567,10 @@ public:
         modeRow->addWidget(processButton);
         modeRow->addStretch(1);
         modeRow->addWidget(stopButton);
+        proExportButton = new QPushButton("Экспорт CSV · PRO");
+        proExportButton->setEnabled(false);
+        connect(proExportButton, &QPushButton::clicked, this, [this] { exportReportCsv(); });
+        modeRow->addWidget(proExportButton);
 
         targetEdit = new QLineEdit();
         targetEdit->setReadOnly(true);
@@ -592,6 +674,29 @@ public:
         canaryLayout->addStretch(1);
         tabs->addTab(canaryTab, "Canary");
 
+        auto *licenseTab = new QWidget();
+        auto *licenseLayout = new QVBoxLayout(licenseTab);
+        auto *licenseTitle = new QLabel("Klewi Antivirus Pro");
+        QFont licenseFont = licenseTitle->font();
+        licenseFont.setPointSize(16);
+        licenseFont.setBold(true);
+        licenseTitle->setFont(licenseFont);
+        auto *licenseInfo = new QLabel("Активируйте бессрочную лицензию Pro. Проверка ключа выполняется локально, без подключения к интернету. Pro открывает экспорт результатов проверки в CSV.");
+        licenseInfo->setWordWrap(true);
+        licenseEdit = new QLineEdit();
+        licenseEdit->setPlaceholderText("Вставьте ключ KLEWI-PRO1…");
+        auto *activateButton = new QPushButton("Активировать");
+        connect(activateButton, &QPushButton::clicked, this, [this] { activatePro(); });
+        licenseStatus = new QLabel("Проверка лицензии…");
+        licenseStatus->setWordWrap(true);
+        licenseLayout->addWidget(licenseTitle);
+        licenseLayout->addWidget(licenseInfo);
+        licenseLayout->addWidget(licenseEdit);
+        licenseLayout->addWidget(activateButton);
+        licenseLayout->addWidget(licenseStatus);
+        licenseLayout->addStretch(1);
+        tabs->addTab(licenseTab, "Klewi Pro");
+
         layout->addLayout(top);
         layout->addWidget(tabs, 1);
         setCentralWidget(central);
@@ -603,6 +708,7 @@ public:
         etaTimer = new QTimer(this);
         connect(etaTimer, &QTimer::timeout, this, [this] { updateEta(); });
         setupTray();
+        loadProLicense();
 
         setStyleSheet(
             "QMainWindow,QWidget{background:#171a1f;color:#e3e6ea;}"
