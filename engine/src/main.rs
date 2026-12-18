@@ -1,4 +1,6 @@
 mod detection;
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
+use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 use detection::{inspect, Finding};
 use serde::Serialize;
 use std::{env, io::{self, Write}, path::{Path, PathBuf}, process::Command, time::{Duration, Instant}};
@@ -149,12 +151,68 @@ fn scan_processes() {
     std::process::exit(2);
 }
 
+fn verify_license_key(key: &str) -> Result<String, String> {
+    const PUBLIC_KEY: [u8; 32] = [
+        0x0e, 0x10, 0xd1, 0x52, 0x40, 0xdc, 0xa8, 0x3c,
+        0xc1, 0xe4, 0x64, 0x28, 0x96, 0xb4, 0xec, 0xf6,
+        0x50, 0x70, 0xd4, 0x7b, 0xa3, 0x1a, 0xc7, 0x5d,
+        0xa2, 0x4c, 0x1a, 0x28, 0x1f, 0xc0, 0xc6, 0x3a,
+    ];
+    let mut parts = key.trim().split('.');
+    if parts.next() != Some("KLEWI-PRO1") {
+        return Err("Unsupported license format".into());
+    }
+    let payload = URL_SAFE_NO_PAD.decode(parts.next().ok_or("Missing payload")?)
+        .map_err(|_| "Invalid payload encoding")?;
+    let signature_bytes = URL_SAFE_NO_PAD.decode(parts.next().ok_or("Missing signature")?)
+        .map_err(|_| "Invalid signature encoding")?;
+    if parts.next().is_some() || signature_bytes.len() != 64 {
+        return Err("Malformed license key".into());
+    }
+    let verifying_key = VerifyingKey::from_bytes(&PUBLIC_KEY)
+        .map_err(|_| "Invalid embedded verification key")?;
+    let signature = Signature::from_slice(&signature_bytes)
+        .map_err(|_| "Invalid signature size")?;
+    verifying_key.verify(&payload, &signature)
+        .map_err(|_| "License signature is invalid")?;
+    let data: serde_json::Value = serde_json::from_slice(&payload)
+        .map_err(|_| "Invalid license payload")?;
+    if data.get("v").and_then(|v| v.as_u64()) != Some(1)
+        || data.get("edition").and_then(|v| v.as_str()) != Some("pro")
+        || data.get("exp").map(|v| !v.is_null()).unwrap_or(true) {
+        return Err("License is not a perpetual Klewi Pro license".into());
+    }
+    let id = data.get("id").and_then(|v| v.as_str())
+        .filter(|v| !v.is_empty()).ok_or("Missing license ID")?;
+    Ok(id.to_string())
+}
+
 fn main() {
     let mut args = env::args_os().skip(1);
     let Some(first) = args.next() else {
         eprintln!("Usage: klewi-engine <file-or-folder> | --processes");
         std::process::exit(2);
     };
+    if first == "--verify-license" {
+        let Some(key) = args.next() else {
+            eprintln!("A license key is required.");
+            std::process::exit(2);
+        };
+        if args.next().is_some() {
+            eprintln!("Only one license key may be supplied.");
+            std::process::exit(2);
+        }
+        match verify_license_key(&key.to_string_lossy()) {
+            Ok(id) => {
+                println!("VALID:{id}");
+                return;
+            }
+            Err(error) => {
+                eprintln!("{error}");
+                std::process::exit(3);
+            }
+        }
+    }
     if first == "--processes" {
         if args.next().is_some() {
             eprintln!("--processes does not accept a path.");
