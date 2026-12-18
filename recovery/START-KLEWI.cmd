@@ -32,7 +32,7 @@ if errorlevel 1 goto :normal
 if "%IN_WINRE%"=="1" (
   echo.
   echo Графический интерфейс нельзя запустить как обычную Windows из WinRE.
-  echo Выход WinRE and boot Windows, then run START-KLEWI.cmd again.
+  echo Выйдите из WinRE и загрузите обычную Windows, затем запустите START-KLEWI.cmd снова.
   pause
   goto :menu
 )
