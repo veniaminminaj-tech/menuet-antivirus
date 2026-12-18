@@ -82,9 +82,19 @@ jobs:
           Copy-Item recovery/START-KLEWI-RECOVERY.cmd dist/
           Copy-Item recovery/START-KLEWI.cmd dist/
           windeployqt --release --no-translations dist/KlewiAntivirus.exe
+          @"
+          KLEWI ANTIVIRUS — PORTABLE
+          1. Распакуйте весь архив в одну папку на компьютере или USB-накопителе.
+          2. Запустите START-KLEWI.cmd для выбора обычной Windows или WinRE.
+          3. Не перемещайте отдельные EXE и DLL из этой папки.
+          Установка не требуется. Для обычного режима используйте Windows x64.
+          "@ | Set-Content -Encoding UTF8 dist/PORTABLE-README.txt
+          Compress-Archive -Path dist/* -DestinationPath KlewiAntivirus-Portable.zip -Force
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
         with:
           name: KlewiAntivirus-Windows-x64
-          path: dist/
+          path: |
+            dist/
+            KlewiAntivirus-Portable.zip
           if-no-files-found: error
